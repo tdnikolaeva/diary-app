@@ -1,0 +1,83 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: tnikolaeva
+  labels:
+    owner: tnikolaeva
+    project: diary-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: diary-web
+  template:
+    metadata:
+      labels:
+        app: diary-web
+        owner: tnikolaeva
+        project: diary-app
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: web
+          image: tdnikolaeva/diary-app:v1
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: POSTGRES_HOST
+              value: db
+            - name: POSTGRES_PORT
+              value: "5432"
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  name: diary-env
+                  key: POSTGRES_DB
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: diary-env
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: diary-env
+                  key: POSTGRES_PASSWORD
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: diary-env
+                  key: FLASK_SECRET_KEY
+            - name: PORT
+              valueFrom:
+                secretKeyRef:
+                  name: diary-env
+                  key: WEB_CONTAINER_PORT
+            - name: WORKERS
+              valueFrom:
+                secretKeyRef:
+                  name: diary-env
+                  key: GUNICORN_WORKERS
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          readinessProbe:
+            exec:
+              command:
+                - python
+                - -c
+                - |
+                  import os
+                  import urllib.request
+                  port = int(os.environ["PORT"])
+                  with urllib.request.urlopen(
+                      f"http://127.0.0.1:{port}/", timeout=3
+                  ) as response:
+                      assert response.status == 200
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
