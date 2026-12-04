@@ -23,6 +23,9 @@ spec:
         - name: web
           image: tdnikolaeva/diary-app:v1
           imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 5000
           env:
             - name: POSTGRES_HOST
               value: db
@@ -49,10 +52,7 @@ spec:
                   name: diary-env
                   key: FLASK_SECRET_KEY
             - name: PORT
-              valueFrom:
-                secretKeyRef:
-                  name: diary-env
-                  key: WEB_CONTAINER_PORT
+              value: "5000"
             - name: WORKERS
               valueFrom:
                 secretKeyRef:
@@ -66,18 +66,9 @@ spec:
               cpu: 500m
               memory: 512Mi
           readinessProbe:
-            exec:
-              command:
-                - python
-                - -c
-                - |
-                  import os
-                  import urllib.request
-                  port = int(os.environ["PORT"])
-                  with urllib.request.urlopen(
-                      f"http://127.0.0.1:{port}/", timeout=3
-                  ) as response:
-                      assert response.status == 200
+            httpGet:
+              path: /
+              port: http
             periodSeconds: 10
             timeoutSeconds: 5
             failureThreshold: 3
